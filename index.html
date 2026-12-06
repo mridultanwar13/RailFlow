@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RailFlow AI - Scheduling Dashboard</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Custom Font from Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Use the Inter font family */
+        body { font-family: 'Inter', sans-serif; }
+        /* Simple animation for the loading spinner */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .spinner {
+            animation: spin 1s linear infinite;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <!-- Main Container -->
+    <div class="container mx-auto p-4 md:p-8">
+
+        <!-- Header Section -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-blue-800">RailFlow AI</h1>
+            <p class="text-lg text-gray-600 mt-2">Real-Time Train Scheduling & Decision Support</p>
+        </header>
+
+        <!-- Main Controls -->
+        <div class="bg-white p-6 rounded-xl shadow-lg mb-8 flex flex-col md:flex-row items-center justify-between space-y-4 md:space-y-0">
+            <!-- Action Buttons -->
+            <div class="flex items-center space-x-4">
+                <button id="loadInitialBtn" class="bg-blue-600 text-white font-semibold py-2 px-5 rounded-lg hover:bg-blue-700 transition duration-300 shadow-md">
+                    Load Initial Schedule
+                </button>
+                <button id="optimizeBtn" class="bg-green-600 text-white font-semibold py-2 px-5 rounded-lg hover:bg-green-700 transition duration-300 shadow-md">
+                    Optimize Schedule
+                </button>
+            </div>
+            <!-- Disruption Simulation -->
+            <div class="flex items-center space-x-3">
+                <input type="number" id="platformInput" placeholder="Platform #" class="border border-gray-300 rounded-lg p-2 w-28 text-center focus:ring-2 focus:ring-red-500 focus:border-red-500"/>
+                <button id="disruptBtn" class="bg-red-600 text-white font-semibold py-2 px-5 rounded-lg hover:bg-red-700 transition duration-300 shadow-md">
+                    Simulate Disruption
+                </button>
+            </div>
+        </div>
+        
+        <!-- Status & Loading Area -->
+        <div id="statusArea" class="text-center mb-8 min-h-[50px] flex items-center justify-center">
+            <!-- Spinner will be injected here by JavaScript -->
+        </div>
+
+        <!-- Display Area for Schedules -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Column 1: Initial Schedule & Conflicts -->
+            <div id="initialScheduleContainer" class="bg-white p-6 rounded-xl shadow-lg hidden">
+                <h2 class="text-2xl font-bold mb-4 border-b pb-2 text-gray-700">Initial Schedule</h2>
+                <div id="conflictsArea" class="mb-4"></div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Train</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Arrival</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Departure</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Platform</th>
+                            </tr>
+                        </thead>
+                        <tbody id="initialTableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- Rows will be injected here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Column 2: Optimized/Disrupted Schedule -->
+            <div id="optimizedScheduleContainer" class="bg-white p-6 rounded-xl shadow-lg hidden">
+                <h2 id="optimizedTitle" class="text-2xl font-bold mb-4 border-b pb-2 text-gray-700">Optimized Schedule</h2>
+                <div class="overflow-x-auto">
+                     <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Train</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">New Arrival</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">New Departure</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Platform</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="optimizedTableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- Rows will be injected here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Wait for the DOM to be fully loaded before running the script
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- Configuration: API Endpoints ---
+            const API_BASE_URL = 'http://127.0.0.1:5000';
+            const INITIAL_URL = `${API_BASE_URL}/schedule/initial`;
+            const OPTIMIZE_URL = `${API_BASE_URL}/schedule/optimize`;
+            const DISRUPT_URL = `${API_BASE_URL}/schedule/disrupt`;
+
+            // --- DOM Element References ---
+            const loadInitialBtn = document.getElementById('loadInitialBtn');
+            const optimizeBtn = document.getElementById('optimizeBtn');
+            const disruptBtn = document.getElementById('disruptBtn');
+            const platformInput = document.getElementById('platformInput');
+            
+            const statusArea = document.getElementById('statusArea');
+            const initialContainer = document.getElementById('initialScheduleContainer');
+            const optimizedContainer = document.getElementById('optimizedScheduleContainer');
+
+            const initialTableBody = document.getElementById('initialTableBody');
+            const optimizedTableBody = document.getElementById('optimizedTableBody');
+
+            const conflictsArea = document.getElementById('conflictsArea');
+            const optimizedTitle = document.getElementById('optimizedTitle');
+
+            // --- UI Helper Functions ---
+
+            /**
+             * Displays a loading spinner and an optional message in the status area.
+             * @param {string} message - The message to display next to the spinner.
+             */
+            function showLoading(message) {
+                statusArea.innerHTML = `
+                    <div class="flex items-center justify-center space-x-3">
+                        <div class="spinner w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full"></div>
+                        <span class="text-lg text-gray-600">${message}</span>
+                    </div>
+                `;
+            }
+
+            /**
+             * Displays an error message in the status area.
+             * @param {string} message - The error message to display.
+             */
+            function showError(message) {
+                statusArea.innerHTML = `<p class="text-lg text-red-600 bg-red-100 p-3 rounded-lg">${message}</p>`;
+            }
+            
+            /**
+             * Clears any messages from the status area.
+             */
+            function clearStatus() {
+                statusArea.innerHTML = '';
+            }
+
+            /**
+             * Formats an ISO 8601 datetime string into a more readable HH:MM format.
+             * @param {string} isoString - The datetime string from the API.
+             * @returns {string} The formatted time (e.g., "14:05").
+             */
+            function formatTime(isoString) {
+                const date = new Date(isoString);
+                return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+            }
+
+            /**
+             * Renders a schedule into a specified table body.
+             * @param {Array} schedule - The array of train objects.
+             * @param {HTMLElement} tableBody - The <tbody> element to populate.
+             * @param {boolean} isOptimized - Flag to determine if status column should be shown.
+             */
+            function renderTable(schedule, tableBody, isOptimized = false) {
+                // Clear any existing rows
+                tableBody.innerHTML = '';
+                
+                if (!schedule || schedule.length === 0) {
+                    const row = `<tr><td colspan="${isOptimized ? 5 : 4}" class="text-center p-4">No data to display.</td></tr>`;
+                    tableBody.innerHTML = row;
+                    return;
+                }
+
+                // Create and append a row for each train
+                schedule.forEach(train => {
+                    const row = document.createElement('tr');
+
+                    const statusCell = isOptimized
+                        ? `<td class="px-4 py-3 whitespace-nowrap"><span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${train.status ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}">${train.status || 'On Time'}</span></td>`
+                        : '';
+                    
+                    row.innerHTML = `
+                        <td class="px-4 py-3 whitespace-nowrap">
+                            <div class="font-medium">${train.train_name}</div>
+                            <div class="text-sm text-gray-500">#${train.train_id} (${train.type})</div>
+                        </td>
+                        <td class="px-4 py-3 whitespace-nowrap font-mono">${formatTime(train.arrival)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap font-mono">${formatTime(train.departure)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-center font-bold text-lg">${train.platform}</td>
+                        ${statusCell}
+                    `;
+                    tableBody.appendChild(row);
+                });
+            }
+
+
+            // --- API Call Functions ---
+
+            /**
+             * Fetches and displays the initial schedule and any conflicts.
+             */
+            async function fetchInitialSchedule() {
+                showLoading('Fetching initial schedule...');
+                optimizedContainer.classList.add('hidden'); // Hide other panel
+                try {
+                    const response = await fetch(INITIAL_URL);
+                    if (!response.ok) {
+                        throw new Error(`Backend server not reachable. Please ensure it's running on ${API_BASE_URL}.`);
+                    }
+                    const data = await response.json();
+                    
+                    // Render the main schedule table
+                    renderTable(data.schedule, initialTableBody, false);
+                    initialContainer.classList.remove('hidden');
+
+                    // Display conflict information
+                    if (data.conflicts && data.conflicts.length > 0) {
+                        conflictsArea.innerHTML = `
+                            <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded-md mb-4">
+                                <p class="font-bold">Conflicts Detected: ${data.conflict_count}</p>
+                                <ul class="list-disc list-inside mt-2">
+                                    ${data.conflicts.map(c => `<li>${c.message}</li>`).join('')}
+                                </ul>
+                            </div>
+                        `;
+                    } else {
+                        conflictsArea.innerHTML = `
+                            <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded-md mb-4">
+                                <p class="font-bold">No conflicts found in the initial schedule.</p>
+                            </div>
+                        `;
+                    }
+                    clearStatus();
+                } catch (error) {
+                    showError(error.message);
+                }
+            }
+
+            /**
+             * Fetches and displays the optimized schedule.
+             */
+            async function fetchOptimizedSchedule() {
+                showLoading('Optimizing schedule...');
+                try {
+                    const response = await fetch(OPTIMIZE_URL);
+                     if (!response.ok) {
+                        throw new Error(`Backend server not reachable. Please ensure it's running.`);
+                    }
+                    const data = await response.json();
+                    
+                    optimizedTitle.textContent = "Optimized Schedule"; // Set title
+                    renderTable(data.optimized_schedule, optimizedTableBody, true);
+                    optimizedContainer.classList.remove('hidden');
+                    clearStatus();
+
+                } catch (error) {
+                    showError(error.message);
+                }
+            }
+
+            /**
+             * Simulates a platform disruption and displays the re-optimized schedule.
+             */
+            async function simulateDisruption() {
+                const platform = platformInput.value;
+                if (!platform) {
+                    showError("Please enter a platform number to simulate a disruption.");
+                    return;
+                }
+                
+                showLoading(`Simulating disruption on Platform ${platform}...`);
+                try {
+                    const response = await fetch(DISRUPT_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ unavailable_platform: parseInt(platform) })
+                    });
+                     if (!response.ok) {
+                        throw new Error(`Backend server not reachable. Please ensure it's running.`);
+                    }
+                    const data = await response.json();
+
+                    optimizedTitle.textContent = `Re-Optimized (P${platform} Out)`; // Update title
+                    renderTable(data.reoptimized_schedule, optimizedTableBody, true);
+                    optimizedContainer.classList.remove('hidden');
+                    clearStatus();
+
+                } catch (error) {
+                    showError(error.message);
+                }
+            }
+
+            // --- Event Listeners ---
+            loadInitialBtn.addEventListener('click', fetchInitialSchedule);
+            optimizeBtn.addEventListener('click', fetchOptimizedSchedule);
+            disruptBtn.addEventListener('click', simulateDisruption);
+        });
+    </script>
+</body>
+</html>

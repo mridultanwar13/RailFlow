@@ -1,0 +1,47 @@
+[
+    {
+        "train_id": "12951",
+        "train_name": "Mumbai Rajdhani",
+        "type": "Rajdhani",
+        "priority": 1,
+        "arrival": "2025-09-07T14:00:00",
+        "departure": "2025-09-07T14:10:00",
+        "platform": 1
+    },
+    {
+        "train_id": "12001",
+        "train_name": "Shatabdi Express",
+        "type": "Express",
+        "priority": 2,
+        "arrival": "2025-09-07T14:05:00",
+        "departure": "2025-09-07T14:15:00",
+        "platform": 1
+    },
+    {
+        "train_id": "12137",
+        "train_name": "Punjab Mail",
+        "type": "Express",
+        "priority": 2,
+        "arrival": "2025-09-07T14:20:00",
+        "departure": "2025-09-07T14:35:00",
+        "platform": 2
+    },
+    {
+        "train_id": "09005",
+        "train_name": "Goods Carrier",
+        "type": "Goods",
+        "priority": 3,
+        "arrival": "2025-09-07T14:25:00",
+        "departure": "2025-09-07T14:55:00",
+        "platform": 2
+    },
+    {
+        "train_id": "59001",
+        "train_name": "Local Passenger",
+        "type": "Local",
+        "priority": 3,
+        "arrival": "2025-09-07T14:12:00",
+        "departure": "2025-09-07T14:18:00",
+        "platform": 3
+    }
+]
